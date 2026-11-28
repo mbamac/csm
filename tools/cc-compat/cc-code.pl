@@ -173,6 +173,9 @@ my @CHECKS = (
 		my @m = find_all(pat('=@(@,"customTitle"),@=@??@(@,"customTitle"),@=@(@,"aiTitle")??@(@,"aiTitle")'));
 		# Since 2.1.325 titles are read by record type, not by field name.
 		push @m, find_all(pat('=@(@,"custom-title"),@=@??@(@,"custom-title"),@=@(@,"ai-title")??@(@,"ai-title")'));
+		# Since 2.1.332 each chunk is passed through ifHolds(key), which
+		# yields "" when a byte scan rules the key out; the order is the same.
+		push @m, find_all(pat('=@(@.ifHolds("custom-title"),"custom-title"),@=@??@(@.ifHolds("custom-title"),"custom-title"),@=@(@.ifHolds("ai-title"),"ai-title")??@(@.ifHolds("ai-title"),"ai-title")'));
 		return (@m > 0, scalar(@m) . ' match(es): customTitle before aiTitle');
 	}],
 	['prompt.skip', '3.2', sub {
