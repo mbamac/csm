@@ -126,6 +126,13 @@ my @CHECKS = (
 			next unless $DATA =~ /function \Q$helper\E\(([\w\$]+),([\w\$]+),([\w\$]+)\)\{let ([\w\$]+)=0;while\(\4<\Q$size\E\)\{let\{bytesRead:([\w\$]+)\}=await \1\.read\(\2,\4,\Q$size\E-\4,\3\+\4\);if\(\5<=0\)break;\4\+=\5\}return \4\}/;
 			push @m, [$n->[0], $n->[1], [$size]];
 		}
+		# Since 2.1.335 a chunk may go through a decoder hook before it
+		# becomes text, and the fill helper reads the size constant itself.
+		for my $n (find_all(qr/let ([\w\$]+)=Buffer\.allocUnsafe\(([\w\$]+)\),([\w\$]+)=await ([\w\$]+)\([\w\$]+,\1,0\);if\(\3===0\)return null;let [\w\$]+=[^;]{0,80}?\1\.toString\("utf8",0,\3\),[\w\$]+=Math\.max\(0,[\w\$]+\.size-\2\)/)) {
+			my ($size, $helper) = @{$n->[2]}[1, 3];
+			next unless $DATA =~ /function \Q$helper\E\(([\w\$]+),([\w\$]+),([\w\$]+)\)\{let ([\w\$]+)=0;while\(\4<\Q$size\E\)\{let\{bytesRead:([\w\$]+)\}=await \1\.read\(\2,\4,\Q$size\E-\4,\3\+\4\);if\(\5<=0\)break;\4\+=\5\}return \4\}/;
+			push @m, [$n->[0], $n->[1], [$size]];
+		}
 		return (0, 'head/tail reader not found') unless @m;
 		my %sizes;
 		$sizes{const_before($_->[2][0], $_->[0]) // '?'}++ for @m;
@@ -143,10 +150,18 @@ my @CHECKS = (
 		# cannot parse; lines that parse are read the same way.
 		push @m, find_all(pat('function @(@,@,@,@){let @=@===void 0?void 0:@===void 0?[`"type":"${@}"`]:[`"type":"${@}"`,`"type": "${@}"`],@=`"${@}":`,@=@.length;while(@>0){let @=@.lastIndexOf(`'
 		    . "\n" . '`,@-1)'));
+		# Since 2.1.335 a chunk may be an object that decodes lines lazily
+		# and cuts the text after the last line holding the key; the scan
+		# still runs backwards from there.
+		push @m, find_all(pat('function @(@,@,@,@){let @=typeof @==="string"||@==="none"?@(@):@.upToLastLineWith(@),@=@===void 0?void 0:@===void 0?[`"type":"${@}"`]:[`"type":"${@}"`,`"type": "${@}"`],@=`"${@}":`'));
 		return (@m > 0, scalar(@m) . ' match(es): scans tail lines backwards');
 	}],
 	['read.first-field', '3.2', sub {
 		my @m = find_all(pat('function @(@,@){let @=`"${@}":`,@=0;while(@<@.length){let @=@.indexOf(`'
+		    . "\n" . '`,@)'));
+		# Since 2.1.335 the chunk text comes from an accessor (a string or
+		# a lazily decoded object); the scan is the same.
+		push @m, find_all(pat('function @(@,@){let @=@(@),@=`"${@}":`,@=0;while(@<@.length){let @=@.indexOf(`'
 		    . "\n" . '`,@)'));
 		return (@m > 0, scalar(@m) . ' match(es): scans head lines forwards');
 	}],
@@ -176,6 +191,9 @@ my @CHECKS = (
 		# Since 2.1.332 each chunk is passed through ifHolds(key), which
 		# yields "" when a byte scan rules the key out; the order is the same.
 		push @m, find_all(pat('=@(@.ifHolds("custom-title"),"custom-title"),@=@??@(@.ifHolds("custom-title"),"custom-title"),@=@(@.ifHolds("ai-title"),"ai-title")??@(@.ifHolds("ai-title"),"ai-title")'));
+		# Since 2.1.335 throughLast(key) cuts each chunk after the last line
+		# naming the record type; the order is the same.
+		push @m, find_all(pat('=@(@.throughLast("custom-title"),"custom-title"),@=@??@(@.throughLast("custom-title"),"custom-title"),@=@(@.throughLast("ai-title"),"ai-title")??@(@.throughLast("ai-title"),"ai-title")'));
 		return (@m > 0, scalar(@m) . ' match(es): customTitle before aiTitle');
 	}],
 	['prompt.skip', '3.2', sub {
