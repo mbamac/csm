@@ -34,6 +34,10 @@
 #      two missing paths in an empty configuration — nothing to change),
 #   4. with -p, cc-probe.sh (probe-NEW.txt).
 # Reading the outputs and deciding stays with a person.
+#
+# Exit status: 0 checks passed, 1 a check failed, 2 usage error,
+# 3 the executable has no JavaScript source (since 2.1.339), so only the
+# data and the probe were checked, and they passed.
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
 TOOLS=$ROOT/tools/cc-compat
@@ -89,7 +93,7 @@ fi
 perl "$TOOLS/cc-code.pl" -o "$OUT/code/$NEW" "$VERSIONS/$NEW" >"$OUT/code-$NEW.txt"
 CODE=$?
 grep -v '^ok ' "$OUT/code-$NEW.txt" | sed "s/^/$NEW: /"
-if [ -d "$OUT/code/$TESTED" ] && [ "$TESTED" != "$NEW" ]
+if [ "$CODE" -ne 3 ] && [ -d "$OUT/code/$TESTED" ] && [ "$TESTED" != "$NEW" ]
 then
 	(cd "$OUT/code" && diff -r -u -a "$TESTED" "$NEW") >"$OUT/code-$TESTED-$NEW.diff"
 	echo "snapshot diff: $(grep -c '^[-+][^-+]' "$OUT/code-$TESTED-$NEW.diff") changed lines in" \
@@ -134,10 +138,14 @@ then
 	echo
 fi
 
-if [ "$CODE" -eq 0 ] && [ "$PROBE_RC" -eq 0 ]
+if [ "$PROBE_RC" -ne 0 ] || { [ "$CODE" -ne 0 ] && [ "$CODE" -ne 3 ]; }
 then
-	echo "cc-compat: checks passed; read the snapshot diff and the data differences before raising SESSION_TESTED_VERSION"
-else
 	echo "cc-compat: checks failed; csm needs a look before $NEW is accepted"
+	exit 1
 fi
-[ "$CODE" -eq 0 ] && [ "$PROBE_RC" -eq 0 ]
+if [ "$CODE" -eq 3 ]
+then
+	echo "cc-compat: no code to check (bytecode only); judge $NEW by the data and the probe"
+	exit 3
+fi
+echo "cc-compat: checks passed; read the snapshot diff and the data differences before raising SESSION_TESTED_VERSION"

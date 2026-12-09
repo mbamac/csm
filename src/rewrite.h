@@ -41,7 +41,7 @@ struct rewrite_rules {
 };
 
 enum rewrite_kind {
-	REWRITE_SESSION,	/* <uuid>.jsonl, one JSON object per line */
+	REWRITE_SESSION,	/* *.jsonl and *.jsonl.record, one object a line */
 	REWRITE_INDEX,		/* sessions-index.json */
 	REWRITE_CONFIG		/* .claude.json */
 };

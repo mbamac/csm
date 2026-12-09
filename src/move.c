@@ -360,7 +360,11 @@ static void rewrite_tree(struct move_ctx *ctx, const char *path,
 	if (!S_ISREG(st.st_mode))
 		return;
 	base = path_base(path);
-	if (has_suffix(base, ".jsonl"))
+	/*
+	 * A .jsonl.record file (subagents/model-calls/) holds the same
+	 * lines as a transcript, cwd included.
+	 */
+	if (has_suffix(base, ".jsonl") || has_suffix(base, ".jsonl.record"))
 		rewrite_one(ctx, path, REWRITE_SESSION, rules);
 	else if (strcmp(base, "sessions-index.json") == 0)
 		rewrite_one(ctx, path, REWRITE_INDEX, rules);

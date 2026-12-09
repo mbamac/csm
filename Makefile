@@ -23,8 +23,7 @@
 
 CC = cc
 CFLAGS = -std=c11 -Wall -Wextra -pedantic -O2
-PREFIX = /usr/local
-BINDIR = $(PREFIX)/bin
+PREFIX = /usr/local/bin
 
 LIB_SRC = src/cli.c src/debug.c src/field.c src/fileio.c src/format.c \
 	src/github.c src/inventory.c src/json.c src/move.c src/msg.c \
@@ -74,12 +73,12 @@ test: csm build/unit build/tui build/csm-fake-claude
 	sh tests/install.sh "$(MAKE)" t/test/install
 
 install: csm
-	mkdir -p $(DESTDIR)$(BINDIR)
-	cp csm $(DESTDIR)$(BINDIR)/csm
-	chmod 755 $(DESTDIR)$(BINDIR)/csm
+	mkdir -p $(DESTDIR)$(PREFIX)
+	cp csm $(DESTDIR)$(PREFIX)/csm
+	chmod 755 $(DESTDIR)$(PREFIX)/csm
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/csm
+	rm -f $(DESTDIR)$(PREFIX)/csm
 
 clean:
 	rm -rf build csm t/test

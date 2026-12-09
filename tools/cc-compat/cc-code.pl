@@ -31,7 +31,8 @@
 # identifiers with numbered placeholders. A diff of two snapshots then
 # shows changes of logic, not of names.
 #
-# Exit status: 0 all checks passed, 1 some failed, 2 usage error.
+# Exit status: 0 all checks passed, 1 some failed, 2 usage error,
+# 3 the executable has no JavaScript source to check.
 
 use strict;
 use warnings;
@@ -49,6 +50,13 @@ close $FH;
 
 my ($VERSION) = $DATA =~ /VERSION:"(\d+\.\d+\.\d+[\w.+-]*)"/;
 $VERSION //= 'unknown';
+
+# Since 2.1.339 the executable carries only bytecode: the source text,
+# with its "// Version:" banners, is gone, so no check can find code.
+if ($DATA !~ m{\n// Version: \d+\.\d+\.\d+}) {
+	print "cc-code: no JavaScript source in $FILE (bytecode only); code checks impossible\n";
+	exit 3;
+}
 
 # Code pattern: everything literal except "@", which is any identifier.
 sub pat {

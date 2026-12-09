@@ -169,6 +169,7 @@ printf '{"type":"relocated","sessionId":"s1","relocatedCwd":"%s"}\n' \
     "$S/a/repo" >> "$OLD/s1.jsonl"
 printf '{"cwd":"%s"' "$S/a/repo" >> "$OLD/s1.jsonl"
 session "$OLD/s1/subagents/agent-1.jsonl" "$S/a/repo/sub"
+session "$OLD/s1/subagents/model-calls/calls.jsonl.record" "$S/a/repo"
 mkdir -p "$OLD/s1/tool-results" "$OLD/memory"
 echo result > "$OLD/s1/tool-results/x.txt"
 echo note > "$OLD/memory/MEMORY.md"
@@ -178,7 +179,8 @@ printf '{"projects":{"%s":{"t":1},"%s/sub":{},"%s":{}},"githubRepoPaths":{"o/r":
     "$S/a/repo" "$S/a/repo" "$S/a/repo2" "$S/a/repo" "$S/a/repo2" > "$CONFIG"
 cp "$CONFIG" "$S/config.orig"
 cp "$OTHER/s3.jsonl" "$S/s3.orig"
-old_time "$OLD/s1.jsonl" "$OLD/s1/subagents/agent-1.jsonl" "$OLD_SUB/s2.jsonl"
+old_time "$OLD/s1.jsonl" "$OLD/s1/subagents/agent-1.jsonl" "$OLD_SUB/s2.jsonl" \
+    "$OLD/s1/subagents/model-calls/calls.jsonl.record"
 run 0 -m a/repo b
 ok "repository moved" [ -d b/repo/sub ]
 ok "source gone" [ ! -e a/repo ]
@@ -202,6 +204,9 @@ ok "subdirectory session rewritten" contains "$NEW_SUB/s2.jsonl" "\"cwd\":\"$S/b
 ok "repo2 sessions stay" cmp -s "$OTHER/s3.jsonl" "$S/s3.orig"
 ok "session time kept" kept_time "$NEW/s1.jsonl"
 ok "subagent time kept" kept_time "$NEW/s1/subagents/agent-1.jsonl"
+ok "model-calls record rewritten" contains "$NEW/s1/subagents/model-calls/calls.jsonl.record" "\"cwd\":\"$S/b/repo\""
+ok "model-calls record nested cwd kept" contains "$NEW/s1/subagents/model-calls/calls.jsonl.record" "\"message\":{\"cwd\":\"$S/a/repo\"}"
+ok "model-calls record time kept" kept_time "$NEW/s1/subagents/model-calls/calls.jsonl.record"
 ok "subdirectory session time kept" kept_time "$NEW_SUB/s2.jsonl"
 ok "projects key moved" contains "$CONFIG" "\"$S/b/repo\":{\"t\":1}"
 ok "projects subdirectory key moved" contains "$CONFIG" "\"$S/b/repo/sub\":{}"

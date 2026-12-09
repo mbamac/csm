@@ -34,6 +34,12 @@
 # without it (metadata records) for the version of the line before.
 # Only lines of BASE and NEW are parsed, so a large history stays fast.
 #
+# Every other file in a session directory, at any depth (memory/ and
+# tool-results/ aside), that csm does not rewrite is searched as text for
+# a cwd or relocatedCwd key and for paths into the session directory or
+# to the project; the first two are problems, since csm would leave them
+# pointing at the old place after a move.
+#
 # Exit status: 0 nothing new, 1 differences or failed checks, 2 usage.
 
 use strict;
@@ -234,6 +240,47 @@ sub list_tree {
 	closedir $dh;
 }
 
+# Files csm rewrites in a session directory (prompt.md 4.3).
+sub csm_rewrites {
+	my ($name) = @_;
+	return $name =~ /\.jsonl(?:\.record)?$/ || $name eq 'sessions-index.json';
+}
+
+# Files below DIR that csm leaves as they are, searched for paths; user
+# content (memory/, tool-results/) is skipped.
+my %UNREWRITTEN;
+sub scan_unrewritten {
+	my ($dir, $rel, $sessdir, $d, $projects) = @_;
+	opendir my $dh, $dir or return;
+	for my $e (sort grep { $_ ne '.' && $_ ne '..' } readdir $dh) {
+		my $p = "$dir/$e";
+		my $r = $rel eq '' ? $e : "$rel/$e";
+		next if -l $p;
+		if (-d _) {
+			next if $e eq 'memory' || $e eq 'tool-results';
+			scan_unrewritten($p, $r, $sessdir, $d, $projects);
+			next;
+		}
+		next if !-f _ || csm_rewrites($e) || -s _ > 64 * 1024 * 1024;
+		open my $fh, '<:raw', $p or next;
+		my $text = do { local $/; <$fh> };
+		close $fh;
+		my $u = $UNREWRITTEN{fold_entry($r)} //= {};
+		$u->{files}++;
+		my @found;
+		push @found, 'cwd or relocatedCwd key' if $text =~ /"(?:cwd|relocatedCwd)"\s*:/;
+		push @found, 'path into the session directory' if index($text, "$sessdir/") >= 0;
+		$u->{$_}++ for @found;
+		push @PROBLEMS, "$d/$r is not rewritten by csm but holds: " . join(', ', @found) if @found;
+		for my $pp (@$projects) {
+			next unless index($text, "\"$pp\"") >= 0 || index($text, "\"$pp/") >= 0;
+			$u->{'project path (not a problem by itself)'}++;
+			last;
+		}
+	}
+	closedir $dh;
+}
+
 # --- session directories --------------------------------------------------
 
 opendir my $PD, $PROJECTS or die "cc-data.pl: $PROJECTS: $!\n";
@@ -267,6 +314,7 @@ for my $d (@DIRS) {
 	}
 	$STATS{'session directories'}++;
 	$STATS{'directories without session files'}++ unless @files;
+	scan_unrewritten($sessdir, '', $sessdir, $d, [sort keys %paths]);
 	my @match = grep { encode_name($_) eq $d } keys %paths;
 	push @PROBLEMS, "no project path of $d encodes to its name (" . join(', ', sort keys %paths) . ')'
 	    if %paths && !@match;
@@ -353,6 +401,12 @@ sub vcmp {
 print "\nSession directory entries:\n";
 printf "  %6d  %s\n", $ENTRIES{$_}, $_ for sort keys %ENTRIES;
 
+print "\nFiles csm does not rewrite (memory/ and tool-results/ aside):\n";
+for my $f (sort keys %UNREWRITTEN) {
+	my $u = $UNREWRITTEN{$f};
+	printf "  %6d  %s%s\n", $u->{files}, $f,
+	    join('', map { "; $_ $u->{$_}" } sort grep { $_ ne 'files' } keys %$u);
+}
 print "\nTop-level keys of the global file:\n  ", join(' ', sort keys %CONFIG_KEYS), "\n"
     if %CONFIG_KEYS;
 
