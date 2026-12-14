@@ -269,8 +269,29 @@ sub scan_unrewritten {
 		$u->{files}++;
 		my @found;
 		push @found, 'cwd or relocatedCwd key' if $text =~ /"(?:cwd|relocatedCwd)"\s*:/;
-		push @found, 'path into the session directory' if index($text, "$sessdir/") >= 0;
-		$u->{$_}++ for @found;
+		if (index($text, "$sessdir/") >= 0) {
+			# Name the JSON keys that hold such paths, so the field can be
+			# judged without reading the file.
+			my %where;
+			for my $chunk ($text =~ /^\s*[\[{]/ ? ($text, split /\n/, $text) : ()) {
+				my $o = eval { $JSON->decode($chunk) };
+				next unless ref $o;
+				walk($o, '', sub {
+					my $at = index($_[1], "$sessdir/");
+					$where{($_[0] eq '' ? '(top)' : $_[0]) . ($at == 0 ? '' : ' inside text')}++ if $at >= 0;
+				});
+				last if %where;
+			}
+			# A path inside longer text is conversation content, which csm
+			# does not rewrite in .jsonl files either (prompt.md 4.3).
+			if (%where && !grep { !/ inside text$/ } keys %where) {
+				$u->{'path inside text (not a problem by itself)'}++;
+			} else {
+				push @found, 'path into the session directory'
+				    . (%where ? ' (' . join(', ', sort keys %where) . ')' : '');
+			}
+		}
+		$u->{$_ =~ s/ \(.*//r}++ for @found;
 		push @PROBLEMS, "$d/$r is not rewritten by csm but holds: " . join(', ', @found) if @found;
 		for my $pp (@$projects) {
 			next unless index($text, "\"$pp\"") >= 0 || index($text, "\"$pp/") >= 0;
@@ -307,7 +328,12 @@ for my $d (@DIRS) {
 			$paths{$proj}++;
 			$STATS{"project path from $how"}++;
 			if ($how eq 'cwd' && encode_name($proj) ne $d) {
-				push @PROBLEMS, "first cwd of $d/$f does not encode to its directory ($proj)";
+				# A copy of the same session under the right directory
+				# points at a duplicate rather than at a naming change.
+				my $twin = "$PROJECTS/" . encode_name($proj) . "/$f";
+				my $same = -f $twin ? (-s $twin == -s $file ? 'same size' : 'other size') : undef;
+				push @PROBLEMS, "first cwd of $d/$f does not encode to its directory ($proj)"
+				    . (defined $same ? "; the same file name is in " . encode_name($proj) . " ($same)" : '');
 			}
 		}
 		survey_file($file, $sessdir, $proj);
@@ -431,7 +457,10 @@ for my $k (sort keys %$BI) {
 print "\nFields pointing into the session directory in $NEW:\n";
 for my $k (sort grep { /^into-session-dir / } keys %$NI) {
 	(my $f = $k) =~ s/^into-session-dir //;
-	printf "  %6d  %s%s\n", $NI->{$k}, $f, $KNOWN_SESSION_FIELDS{$f} ? '' : '  [new to prompt.md 3.2]';
+	# prompt.md 3.2 names some fields without their parents (realParentDir).
+	my $last = $f =~ s/^.*\.//r;
+	printf "  %6d  %s%s\n", $NI->{$k}, $f,
+	    $KNOWN_SESSION_FIELDS{$f} || $KNOWN_SESSION_FIELDS{$last} ? '' : '  [new to prompt.md 3.2]';
 }
 
 print "\nProblems:\n";
