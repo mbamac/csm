@@ -96,9 +96,10 @@ static int argv0_is(pid_t pid, const char *name, char *buf, size_t cap)
  * Whether a process of this user runs under name: as the kernel keeps it
  * (cut to MAXCOMLEN), or as the last part of argv[0]. The native Claude
  * Code starts through the symlink claude to versions/<version>, so the
- * kernel knows it as "2.1.314" and only argv[0] says "claude". 1 or 0,
- * -1 with errno when the list cannot be read. The list grows between
- * the two sysctl calls, hence the spare room.
+ * kernel knows it as "2.1.314" and only argv[0] says "claude"; when
+ * versions/<version> links into a claude.app bundle, the kernel name is
+ * "claude" as well. 1 or 0, -1 with errno when the list cannot be read.
+ * The list grows between the two sysctl calls, hence the spare room.
  */
 int platform_process_running(const char *name)
 {
