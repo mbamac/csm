@@ -64,6 +64,7 @@ my %KNOWN_SESSION_FIELDS = map { $_ => 1 } (
 	'attachment.files[].path', 'attachment.filename', 'trackingPath',
 	'realParentDir', 'toolUseResult.filePath', 'toolUseResult.file.filePath',
 	'message.content[].input.file_path', 'wireToolInputs.*.file_path',
+	'input.file_path',
 );
 
 my %INV;       # version -> item -> count
@@ -443,7 +444,10 @@ for my $k (sort keys %$NI) {
 	next if $BI->{$k};
 	my $mark = '';
 	if ($k =~ /^into-session-dir (.*)/) {
-		$mark = $KNOWN_SESSION_FIELDS{$1} ? '' : '  [not in prompt.md 3.2; csm rewrites it by prefix]';
+		my $f = $1;
+		my $last = $f =~ s/^.*\.//r;
+		$mark = $KNOWN_SESSION_FIELDS{$f} || $KNOWN_SESSION_FIELDS{$last} ? ''
+		    : '  [not in prompt.md 3.2; csm rewrites it by prefix]';
 	}
 	printf "  %6d  %s%s\n", $NI->{$k}, $k, $mark;
 	$DIFFS++;
