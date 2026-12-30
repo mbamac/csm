@@ -45,7 +45,7 @@
 #include "tui.h"
 #include "util.h"
 
-#define CSM_VERSION "0.4.10"
+#define CSM_VERSION "0.4.11"
 
 enum {
 	OPT_LIST,
